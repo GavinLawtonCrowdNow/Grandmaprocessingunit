@@ -1,0 +1,51 @@
+# Publishes the GPU-1 console to GitHub Pages.
+#
+# The site is plain HTML/CSS/JS with no build step, so gpu1/ is uploaded as-is
+# and served at the root of the Pages site.
+#
+# ONE-TIME SETUP: a repository admin must set Settings -> Pages -> Source to
+# "GitHub Actions" before the first run can succeed. The Actions token is not
+# permitted to create the Pages site itself, so until that is done this job
+# fails with "Create Pages site failed: Resource not accessible by integration".
+#
+# Deploys from main only. Pages serves a single site per repository, so running
+# this on feature branches would overwrite the live site with branch content.
+# Use the manual "Run workflow" button to publish from a branch deliberately.
+name: Deploy GPU-1 to Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let a running deploy finish rather than cancelling it midway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # enablement: true turns Pages on for the repo the first time this runs.
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: gpu1
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

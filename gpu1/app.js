@@ -15,6 +15,18 @@ document.addEventListener('DOMContentLoaded', () => {
         audioContext: null,
         speechSynthesis: window.speechSynthesis || null,
         speechRecognition: null,
+        // Live ElevenLabs agent session (see section 4B)
+        voice: {
+            conversation: null,          // live Conversation instance
+            status: 'disconnected',      // 'disconnected' | 'connecting' | 'connected'
+            mode: null,                  // 'voice' | 'text' | null
+            agentMode: 'listening',      // 'listening' | 'speaking'
+            sdkFailed: false,            // CDN/SDK unreachable -> use offline engine
+            pendingMessage: null,        // typed message awaiting connection
+            suppressDisconnectNotice: false,
+            lastUserSent: { text: '', at: 0 },
+            rafId: null,                 // spectrum animation frame
+        },
         metrics: {
             candy: 98.4,
             temp: 98.6,
@@ -156,6 +168,14 @@ document.addEventListener('DOMContentLoaded', () => {
         playTone(110, 'sine', 0.3, 0.3);
     }
 
+    /* Warm mains-frequency hum of a CRT set warming up. This was referenced
+       by the 1980 era switch but never defined, which threw a ReferenceError
+       and aborted the rest of that handler. */
+    function playCRTHum() {
+        playTone(60, 'sine', 0.5, 0.12);
+        setTimeout(() => playTone(120, 'triangle', 0.35, 0.06), 60);
+    }
+
     // ----------------------------------------------------------------------
     // 3. Speech Recognition (Mic STT) Setup
     // ----------------------------------------------------------------------
@@ -189,9 +209,10 @@ document.addEventListener('DOMContentLoaded', () => {
             state.speechRecognition.onend = () => {
                 stopRecording();
             };
-        } else {
-            btnToggleMic.style.display = 'none';
         }
+        // NOTE: the mic button is intentionally left visible even without
+        // Web Speech API support - the ElevenLabs agent does its own ASR, so
+        // browser dictation is only ever the offline fallback.
     }
 
     function stopRecording() {
@@ -204,18 +225,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    btnToggleMic.addEventListener('click', () => {
-        initAudio();
-        if (!state.speechRecognition) {
-            alert('Speech Recognition is not supported in your browser.');
-            return;
-        }
-        if (state.isRecording) {
-            state.speechRecognition.stop();
-        } else {
-            state.speechRecognition.start();
-        }
-    });
+    // Mic button behaviour lives in section 4B - it now opens a live
+    // ElevenLabs voice call, and only falls back to browser dictation if the
+    // agent cannot be reached.
 
     // ----------------------------------------------------------------------
     // 4. Speech Synthesis (Voice TTS) System
@@ -230,13 +242,25 @@ document.addEventListener('DOMContentLoaded', () => {
             btnToggleTts.classList.remove('active');
             ttsLabel.textContent = 'Voice: OFF';
             if (state.speechSynthesis) state.speechSynthesis.cancel();
-            voiceSpectrum.classList.remove('active');
-            spectrumText.textContent = 'AUDIO CORE IDLE';
+            if (!isSessionLive()) {
+                voiceSpectrum.classList.remove('active');
+                spectrumText.textContent = 'AUDIO CORE IDLE';
+            }
         }
+        // Mutes/unmutes Grandma's ElevenLabs audio without dropping the call,
+        // so her live transcript keeps streaming either way.
+        applyAgentVolume();
     });
 
-    function speakText(text) {
+    /* Browser speech synthesis is now used ONLY for the app's own canned
+       lines - the soundboard, the hardware buttons, the candy jar and the
+       offline fallback engine. Everything the ElevenLabs agent says is
+       already voiced by ElevenLabs, so it must never be routed through here
+       or Grandma talks over herself. */
+    function speakLocalLine(text) {
         if (!state.ttsEnabled || !state.speechSynthesis) return;
+        // Never talk over a live agent call.
+        if (isSessionLive() && state.voice.mode === 'voice') return;
 
         state.speechSynthesis.cancel(); // Stop ongoing speech
 
@@ -290,6 +314,378 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ----------------------------------------------------------------------
+    // 4B. ElevenLabs Agent - Live Voice & Text Conversation
+    // ----------------------------------------------------------------------
+    /* The agent (see config.js) has authentication disabled, so the browser
+       connects to it directly - no backend, no API key on this page.
+
+       Two kinds of session, one at a time:
+         voice - WebRTC. Real microphone in, ElevenLabs speech out, live
+                 transcripts of both sides streamed into the chat history.
+         text  - WebSocket with the text_only override. No mic permission
+                 prompt; used when someone just types.
+
+       If any of it fails (CDN blocked, offline, mic denied) the app degrades
+       to the original offline keyword engine rather than breaking. */
+
+    const ELEVEN = (window.GPU_CONFIG && window.GPU_CONFIG.elevenLabs) || null;
+    const spectrumBars = Array.from(voiceSpectrum.querySelectorAll('.bar'));
+
+    let voiceModule = null;
+
+    // The SDK (and its LiveKit dependency) is only fetched the first time
+    // someone actually talks to Grandma, so page load stays cheap.
+    async function ensureVoiceModule() {
+        if (!voiceModule) voiceModule = await import('./elevenlabs.js');
+        return voiceModule;
+    }
+
+    function canUseAgent() {
+        return !!(ELEVEN && ELEVEN.agentId) && !state.voice.sdkFailed;
+    }
+
+    function isSessionLive() {
+        return state.voice.status === 'connected' && !!state.voice.conversation;
+    }
+
+    function eraCoreName() {
+        return voiceModule ? voiceModule.eraProfile(state.currentEra).coreName : 'Grandma core';
+    }
+
+    function applyAgentVolume() {
+        if (!state.voice.conversation) return;
+        try {
+            state.voice.conversation.setVolume({ volume: state.ttsEnabled ? 1 : 0 });
+        } catch (err) {
+            console.warn('[GPU-1] setVolume failed:', err);
+        }
+    }
+
+    /* ---- Opening and closing sessions ---------------------------------- */
+
+    async function startAgentSession({ textOnly = false, pendingMessage = null } = {}) {
+        if (!canUseAgent() || state.voice.status === 'connecting') return false;
+
+        const wantedMode = textOnly ? 'text' : 'voice';
+        if (isSessionLive()) {
+            if (state.voice.mode === wantedMode) return true;
+            // Switching between typing and talking needs a fresh session.
+            await endAgentSession({ silent: true });
+        }
+
+        state.voice.status = 'connecting';
+        state.voice.mode = wantedMode;
+        state.voice.pendingMessage = pendingMessage;
+        renderVoiceUI();
+        spectrumText.textContent = textOnly
+            ? 'OPENING TEXT LINK TO GRANDMA CORE...'
+            : 'DIALLING GRANDMA CORE...';
+        voiceSpectrum.classList.add('active');
+
+        try {
+            const mod = await ensureVoiceModule();
+            state.voice.conversation = await mod.connect({
+                config: ELEVEN,
+                era: state.currentEra,
+                textOnly,
+                on: {
+                    connect: handleAgentConnect,
+                    disconnect: handleAgentDisconnect,
+                    message: handleAgentMessage,
+                    mode: handleAgentModeChange,
+                    status: handleAgentStatus,
+                    error: handleAgentError,
+                },
+            });
+            return true;
+        } catch (err) {
+            resetVoiceState();
+            reportAgentFailure(err);
+            renderVoiceUI();
+            return false;
+        }
+    }
+
+    async function endAgentSession({ silent = false } = {}) {
+        const conversation = state.voice.conversation;
+        state.voice.suppressDisconnectNotice = silent;
+        if (conversation) {
+            try {
+                await conversation.endSession();
+            } catch (err) {
+                console.warn('[GPU-1] endSession failed:', err);
+            }
+        }
+        // onDisconnect normally does this; repeat it defensively in case the
+        // transport was already gone and no callback fires.
+        resetVoiceState();
+        renderVoiceUI();
+    }
+
+    function resetVoiceState() {
+        state.voice.conversation = null;
+        state.voice.status = 'disconnected';
+        state.voice.mode = null;
+        state.voice.agentMode = 'listening';
+        state.voice.pendingMessage = null;
+        state.isSpeaking = false;
+        grandmaAvatar.classList.remove('agent-speaking');
+        stopSpectrumMeter();
+    }
+
+    /* ---- Session callbacks --------------------------------------------- */
+
+    function handleAgentConnect() {
+        state.voice.status = 'connected';
+        state.voice.agentMode = 'listening';
+        renderVoiceUI();
+
+        if (state.voice.mode === 'voice') {
+            applyAgentVolume();
+            startSpectrumMeter();
+            addSystemMessage(`Live voice link open on the ${eraCoreName()}. Just talk - Grandma is listening. Press "End Call" when you're done.`);
+        } else {
+            addSystemMessage(`Text link open on the ${eraCoreName()}. Press "Speak to Grandma" any time to switch to voice.`);
+        }
+
+        // A message typed before the link finished opening.
+        const pending = state.voice.pendingMessage;
+        state.voice.pendingMessage = null;
+        if (pending && state.voice.conversation) {
+            try {
+                state.voice.conversation.sendUserMessage(pending);
+            } catch (err) {
+                console.warn('[GPU-1] pending message failed to send:', err);
+            }
+        }
+    }
+
+    function handleAgentDisconnect() {
+        // onDisconnect and onStatusChange('disconnected') can both fire.
+        if (state.voice.status === 'disconnected' && !state.voice.conversation) return;
+
+        const wasVoiceCall = state.voice.mode === 'voice';
+        const silent = state.voice.suppressDisconnectNotice;
+        state.voice.suppressDisconnectNotice = false;
+
+        resetVoiceState();
+        renderVoiceUI();
+
+        if (!silent && wasVoiceCall) {
+            addSystemMessage('The call with Grandma ended. Press "Speak to Grandma" to ring her again.');
+        }
+    }
+
+    function handleAgentMessage({ source, message }) {
+        if (!message) return;
+
+        if (source === 'ai') {
+            // ElevenLabs is already speaking this out loud - fromAgent stops
+            // the browser synthesiser from voicing it a second time.
+            addGrandmaMessage(message, { fromAgent: true });
+            return;
+        }
+
+        if (source === 'user') {
+            // Typed messages are rendered the moment they're sent, so ignore
+            // an identical transcript echoed back by the server.
+            if (wasJustSentByUser(message)) return;
+            addUserMessage(message);
+        }
+    }
+
+    function handleAgentModeChange(mode) {
+        state.voice.agentMode = mode;
+        state.isSpeaking = mode === 'speaking';
+        grandmaAvatar.classList.toggle('agent-speaking', state.isSpeaking);
+
+        if (state.voice.mode !== 'voice') return;
+
+        spectrumText.textContent = state.isSpeaking
+            ? `GRANDMA SPEAKING - ${eraCoreName().toUpperCase()}`
+            : 'GRANDMA LISTENING - SPEAK NOW';
+    }
+
+    function handleAgentStatus(status) {
+        if (status === 'disconnected') handleAgentDisconnect();
+    }
+
+    function handleAgentError(message, context) {
+        console.error('[GPU-1] Agent error:', message, context);
+        addSystemMessage(`Grandma's line crackled: ${message}`);
+    }
+
+    function reportAgentFailure(err) {
+        const detail = String((err && err.message) || err || 'unknown error');
+        console.error('[GPU-1] ElevenLabs session failed:', err);
+
+        if (/permission|NotAllowed|denied|NotFound.*audio|no microphone/i.test(detail)) {
+            addSystemMessage("Grandma can't hear you - the browser blocked microphone access. Allow the mic for this page and press “Speak to Grandma” again. You can still type to her in the meantime.");
+            return;
+        }
+
+        if (/import|module|fetch|network|Failed to fetch|dynamically imported/i.test(detail)) {
+            // A blocked CDN will not fix itself on retry, so stop trying and
+            // let the offline engine take over for the rest of the session.
+            state.voice.sdkFailed = true;
+            addSystemMessage('Could not load the ElevenLabs voice SDK - you may be offline or a network policy is blocking the CDN. Switching to the built-in offline Grandma responses.');
+            return;
+        }
+
+        addSystemMessage(`Could not reach the Grandma agent (${detail}). Switching to offline responses.`);
+    }
+
+    /* ---- Duplicate-transcript guard ------------------------------------ */
+
+    function rememberUserSent(text) {
+        state.voice.lastUserSent = { text: text.trim().toLowerCase(), at: Date.now() };
+    }
+
+    function wasJustSentByUser(text) {
+        const last = state.voice.lastUserSent;
+        if (!last.text || Date.now() - last.at > 4000) return false;
+        return last.text === text.trim().toLowerCase();
+    }
+
+    /* ---- Real audio spectrum ------------------------------------------- */
+
+    /* Replaces the CSS keyframe fake-out with the actual frequency data from
+       the call: the user's microphone while Grandma listens, Grandma's own
+       output while she speaks. */
+    function startSpectrumMeter() {
+        if (state.voice.rafId !== null) return;
+        voiceSpectrum.classList.add('active', 'live');
+
+        const MIN_HEIGHT = 4;
+        const MAX_HEIGHT = 22;
+
+        const tick = () => {
+            const conversation = state.voice.conversation;
+            if (!conversation) {
+                stopSpectrumMeter();
+                return;
+            }
+
+            let data = null;
+            try {
+                data = state.voice.agentMode === 'speaking'
+                    ? conversation.getOutputByteFrequencyData()
+                    : conversation.getInputByteFrequencyData();
+            } catch (err) {
+                data = null; // analyser not ready yet
+            }
+
+            if (data && data.length) {
+                // Speech energy sits in the lower bins, so only the bottom
+                // half of the spectrum is worth showing.
+                const usable = Math.floor(data.length / 2);
+                const perBar = Math.max(1, Math.floor(usable / spectrumBars.length));
+
+                spectrumBars.forEach((bar, i) => {
+                    let sum = 0;
+                    for (let j = 0; j < perBar; j++) sum += data[i * perBar + j] || 0;
+                    const level = sum / perBar / 255;
+                    bar.style.height = `${MIN_HEIGHT + level * (MAX_HEIGHT - MIN_HEIGHT)}px`;
+                });
+            }
+
+            state.voice.rafId = requestAnimationFrame(tick);
+        };
+
+        state.voice.rafId = requestAnimationFrame(tick);
+    }
+
+    function stopSpectrumMeter() {
+        if (state.voice.rafId !== null) {
+            cancelAnimationFrame(state.voice.rafId);
+            state.voice.rafId = null;
+        }
+        voiceSpectrum.classList.remove('live');
+        spectrumBars.forEach(bar => { bar.style.height = ''; });
+
+        if (!state.isSpeaking && !state.isRecording) {
+            voiceSpectrum.classList.remove('active');
+            spectrumText.textContent = 'AUDIO CORE IDLE';
+        }
+    }
+
+    /* ---- Console chrome ------------------------------------------------ */
+
+    function renderVoiceUI() {
+        const { status, mode } = state.voice;
+        const onCall = mode === 'voice' && (status === 'connected' || status === 'connecting');
+
+        btnToggleMic.classList.toggle('recording', onCall);
+        btnToggleMic.classList.toggle('connecting', mode === 'voice' && status === 'connecting');
+
+        if (mode === 'voice' && status === 'connecting') micLabel.textContent = 'Connecting...';
+        else if (mode === 'voice' && status === 'connected') micLabel.textContent = 'End Call';
+        else micLabel.textContent = 'Speak to Grandma';
+
+        if (status === 'connected') {
+            grandmaStatusText.textContent = mode === 'voice'
+                ? 'Status: LIVE voice link open - Grandma is listening'
+                : 'Status: Text link open to the Grandma core';
+        }
+    }
+
+    function addSystemMessage(text) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'chat-message system-msg';
+        msgDiv.innerHTML = `
+            <div class="msg-avatar"><i class="fa-solid fa-tower-broadcast"></i></div>
+            <div class="msg-content">
+                <div class="msg-text">${escapeHtml(text)}</div>
+            </div>
+        `;
+        chatHistory.appendChild(msgDiv);
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+    }
+
+    /* ---- Mic button ----------------------------------------------------- */
+
+    btnToggleMic.addEventListener('click', async () => {
+        initAudio();
+        playClickSound();
+
+        // Already on a call -> hang up.
+        if (state.voice.mode === 'voice' && state.voice.status !== 'disconnected') {
+            await endAgentSession({ silent: true });
+            addSystemMessage('Call ended. Grandma is still knitting if you need her.');
+            return;
+        }
+
+        if (canUseAgent()) {
+            await startAgentSession({ textOnly: false });
+            return;
+        }
+
+        startBrowserDictation();
+    });
+
+    // Offline fallback only: browser speech recognition feeding the canned
+    // response engine. Used when the ElevenLabs SDK could not be loaded.
+    function startBrowserDictation() {
+        if (!state.speechRecognition) {
+            addSystemMessage('Voice input is unavailable: the ElevenLabs agent could not be reached and this browser has no speech recognition either. You can still type to Grandma.');
+            return;
+        }
+        if (state.isRecording) state.speechRecognition.stop();
+        else state.speechRecognition.start();
+    }
+
+    // Hang up cleanly so the conversation is not left open on the platform.
+    window.addEventListener('beforeunload', () => {
+        if (state.voice.conversation) {
+            try {
+                state.voice.conversation.endSession();
+            } catch (err) {
+                /* best effort on unload */
+            }
+        }
+    });
+
+    // ----------------------------------------------------------------------
     // 5. Era Selector Logic & Theme Updates
     // ----------------------------------------------------------------------
     eraButtons.forEach(btn => {
@@ -329,8 +725,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 playCaveDrum();
             }
 
-            // Post System Era Transition Chat Message
-            addGrandmaMessage(getEraWelcomeMessage(selectedEra));
+            // Keep a live agent in sync with the newly selected core. The
+            // agent's prompt reads {{gpu_era_style}}, so a contextual update
+            // shifts her voice without restarting the conversation or losing
+            // the problem she was already helping with.
+            if (isSessionLive()) {
+                try {
+                    voiceModule.pushEraChange(state.voice.conversation, selectedEra);
+                    addSystemMessage(`Core swapped to ${eraCoreName()} mid-conversation - Grandma will shift her voice on her next reply.`);
+                } catch (err) {
+                    console.warn('[GPU-1] era contextual update failed:', err);
+                }
+            } else {
+                // Post System Era Transition Chat Message
+                addGrandmaMessage(getEraWelcomeMessage(selectedEra));
+            }
         });
     });
 
@@ -437,7 +846,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ----------------------------------------------------------------------
     // 7. UI Interaction Handlers (Chat, Buttons, Cookie Jar)
     // ----------------------------------------------------------------------
-    function addGrandmaMessage(text) {
+    function addGrandmaMessage(text, { fromAgent = false } = {}) {
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const eraLabel = state.currentEra === '1980' ? 'GPU-1980 Grandma Core' : (state.currentEra === '3026' ? 'GPU-3026 Cyber Core' : 'GPU-20000BC Cave Core');
         const avatarStr = avatarMarkup(state.currentEra);
@@ -457,8 +866,8 @@ document.addEventListener('DOMContentLoaded', () => {
         chatHistory.appendChild(msgDiv);
         chatHistory.scrollTop = chatHistory.scrollHeight;
 
-        // Trigger TTS Voice Synthesis
-        speakText(text);
+        // Voice the line locally (agent replies are already voiced by ElevenLabs)
+        if (!fromAgent) speakLocalLine(text);
     }
 
     function addUserMessage(text) {
@@ -479,16 +888,36 @@ document.addEventListener('DOMContentLoaded', () => {
         chatHistory.scrollTop = chatHistory.scrollHeight;
     }
 
-    function handleUserSubmit(text) {
+    async function handleUserSubmit(text) {
         if (!text.trim()) return;
         playClickSound();
         addUserMessage(text);
+        rememberUserSent(text);
         userInput.value = '';
 
-        // Simulate Grandma thinking / knitting delay
+        // 1. A call or text link is already open - hand the message straight
+        //    to the agent. In voice mode she answers out loud.
+        if (isSessionLive()) {
+            try {
+                state.voice.conversation.sendUserMessage(text);
+                return;
+            } catch (err) {
+                console.warn('[GPU-1] sendUserMessage failed:', err);
+            }
+        }
+
+        // 2. No session yet - open a text-only one. text_only is the single
+        //    override this agent permits from the browser, and it means no
+        //    microphone permission prompt for people who just want to type.
+        if (canUseAgent() && state.voice.status !== 'connecting') {
+            const connected = await startAgentSession({ textOnly: true, pendingMessage: text });
+            if (connected) return;
+        }
+
+        // 3. Agent unreachable - fall back to the offline keyword engine so
+        //    the app still does something useful.
         setTimeout(() => {
-            const grandmaReply = generateGrandmaResponse(text);
-            addGrandmaMessage(grandmaReply);
+            addGrandmaMessage(generateGrandmaResponse(text));
         }, 600);
     }
 
