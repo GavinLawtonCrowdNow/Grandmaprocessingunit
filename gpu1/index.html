@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grandma Processing Unit (GPU-1) - High Performance Maternal Compute Core</title>
+    <meta name="description" content="GPU-1: The world's first Grandma Processing Unit AI chatbot with voice speech synthesis, 1980 knowledge cutoff, 3026 Cyber-Grandma mode, and 20,000 BC Cave-Grandma mode.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Outfit:wght@400;600;800&family=Press+Start+2P&family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-1980">
+    <!-- Background Canvas for Knitting Pattern / Particle FX -->
+    <canvas id="knit-canvas"></canvas>
+    
+    <!-- CRT Overlay FX -->
+    <div class="crt-overlay"></div>
+    <div class="scanlines"></div>
+
+    <div class="app-container">
+        <!-- Main Top Bar Header -->
+        <header class="gpu-header">
+            <div class="logo-area">
+                <div class="gpu-chip-icon">
+                    <i class="fa-solid fa-microchip"></i>
+                    <span class="cozy-yarn-overlay">🧶</span>
+                </div>
+                <div>
+                    <h1 class="brand-title">GRANDMA PROCESSING UNIT <span class="badge-v1">GPU-1.0</span></h1>
+                    <p class="brand-tagline">High-Performance Maternal Compute Core &bull; <span id="era-indicator">1980 VINTAGE EDITION</span></p>
+                </div>
+            </div>
+
+            <!-- Era Selector Switcher -->
+            <div class="era-selector-card">
+                <span class="selector-label"><i class="fa-solid fa-clock-rotate-left"></i> SELECT ERA CORE:</span>
+                <div class="era-buttons">
+                    <button id="btn-era-1980" class="era-btn active" data-era="1980">
+                        <i class="fa-solid fa-record-vinyl"></i> 1980 Core
+                        <span class="sub-text">(Cutoff: 1980)</span>
+                    </button>
+                    <button id="btn-era-3026" class="era-btn" data-era="3026">
+                        <i class="fa-solid fa-robot"></i> 3026 Cyber
+                        <span class="sub-text">(Future Quantum)</span>
+                    </button>
+                    <button id="btn-era-cave" class="era-btn" data-era="cave">
+                        <i class="fa-solid fa-bone"></i> 20,000 BC
+                        <span class="sub-text">(Prehistoric)</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Grid -->
+        <main class="gpu-grid">
+            
+            <!-- Left Side: GPU Metrics & Interactive Hardware Panel -->
+            <section class="hardware-panel">
+                <div class="panel-card crt-screen-border">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-gauge-high"></i> CORE TELEMETRY</h2>
+                        <span class="status-dot online">ONLINE</span>
+                    </div>
+
+                    <!-- Telemetry Meters -->
+                    <div class="metrics-list">
+                        <!-- Metric 1: Hard Candy Level -->
+                        <div class="metric-item">
+                            <div class="metric-info">
+                                <span><i class="fa-solid fa-candy-cane"></i> Butterscotch Reservoir</span>
+                                <span id="val-candy" class="metric-value">98.4%</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="bar-candy" class="progress-fill candy-fill" style="width: 98%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Metric 2: Core Warmth -->
+                        <div class="metric-item">
+                            <div class="metric-info">
+                                <span><i class="fa-solid fa-temperature-three-quarters"></i> Hug Temperature</span>
+                                <span id="val-temp" class="metric-value">98.6 °F</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="bar-temp" class="progress-fill temp-fill" style="width: 75%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Metric 3: Knitting RPM -->
+                        <div class="metric-item">
+                            <div class="metric-info">
+                                <span><i class="fa-solid fa-scissors"></i> Knitting Speed</span>
+                                <span id="val-knit" class="metric-value">420 RPM</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="bar-knit" class="progress-fill knit-fill" style="width: 85%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Metric 4: Grandma Judgment Meter -->
+                        <div class="metric-item">
+                            <div class="metric-info">
+                                <span><i class="fa-solid fa-face-rolling-eyes"></i> "Did You Eat?" Gauge</span>
+                                <span id="val-judgment" class="metric-value">CRITICAL</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="bar-judgment" class="progress-fill judgment-fill" style="width: 95%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hardware Action Buttons -->
+                    <div class="hardware-actions">
+                        <button id="btn-action-cookie" class="action-btn cookie-btn">
+                            <i class="fa-solid fa-cookie-bite"></i> Bake Cookie
+                        </button>
+                        <button id="btn-action-cheeks" class="action-btn cheeks-btn">
+                            <i class="fa-solid fa-hand-holding-heart"></i> Pinch Cheeks
+                        </button>
+                        <button id="btn-action-sweater" class="action-btn sweater-btn">
+                            <i class="fa-solid fa-vest"></i> Force Sweater
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cookie & Candy Jar Interactive Widget -->
+                <div class="panel-card cookie-jar-card">
+                    <div class="jar-header">
+                        <h3><i class="fa-solid fa-jar"></i> GRANDMA'S CANDY JAR</h3>
+                        <span class="candy-counter"><span id="candy-count">0</span> Candies Collected</span>
+                    </div>
+                    <div class="jar-interactive-area" id="jar-area">
+                        <div class="jar-graphic" id="jar-graphic">
+                            <div class="jar-lid"></div>
+                            <div class="jar-glass">
+                                <div class="candies-inside" id="candies-inside">
+                                    🍬 🍬 🍪 🍬 🍪 🍬
+                                </div>
+                            </div>
+                        </div>
+                        <p class="jar-hint">Click the jar to reach in for fresh butterscotch or chocolate chip cookies!</p>
+                    </div>
+                </div>
+
+                <!-- Soundboard Box -->
+                <div class="panel-card soundboard-card">
+                    <h3><i class="fa-solid fa-bullhorn"></i> QUICK GRANDMA SOUNDBOARD</h3>
+                    <div class="soundboard-grid">
+                        <button class="sb-btn" data-quote="eat">"Did you eat today?"</button>
+                        <button class="sb-btn" data-quote="sweater">"Put a sweater on!"</button>
+                        <button class="sb-btn" data-quote="tv">"Don't sit close to TV!"</button>
+                        <button class="sb-btn" data-quote="inmyday">"Back in my day..."</button>
+                        <button class="sb-btn" data-quote="marriage">"Are you seeing anyone?"</button>
+                        <button class="sb-btn" data-quote="thin">"You look skin & bones!"</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: AI Voice Chat Console -->
+            <section class="chat-console-panel">
+                <div class="console-card crt-screen-border">
+                    
+                    <!-- Chat Header / Voice Controls -->
+                    <div class="console-header">
+                        <div class="status-indicator">
+                            <div class="grandma-avatar" id="grandma-avatar">👵</div>
+                            <div>
+                                <h3 id="grandma-name">Grandma GPU-1980</h3>
+                                <p class="status-subtitle" id="grandma-status-text">Status: Knitting a 40-foot scarf & listening</p>
+                            </div>
+                        </div>
+
+                        <!-- Audio Controls -->
+                        <div class="voice-controls">
+                            <button id="btn-toggle-tts" class="voice-toggle-btn active" title="Toggle Grandma Voice Output">
+                                <i class="fa-solid fa-volume-high"></i> <span id="tts-label">Voice: ON</span>
+                            </button>
+                            <button id="btn-toggle-mic" class="mic-toggle-btn" title="Talk to Grandma via Microphone">
+                                <i class="fa-solid fa-microphone"></i> <span id="mic-label">Speak to Grandma</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Voice Audio Spectrum Visualizer -->
+                    <div class="voice-spectrum" id="voice-spectrum">
+                        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+                        <span class="spectrum-text" id="spectrum-text">AUDIO CORE IDLE</span>
+                    </div>
+
+                    <!-- Chat Messages Stream -->
+                    <div class="chat-history" id="chat-history">
+                        <!-- Default Welcome Message -->
+                        <div class="chat-message grandma-msg">
+                            <div class="msg-avatar">👵</div>
+                            <div class="msg-content">
+                                <div class="msg-header">
+                                    <span class="speaker-name">GPU-1980 Grandma Core</span>
+                                    <span class="msg-time">Dec 31, 1980 - 4:15 PM</span>
+                                </div>
+                                <div class="msg-text">
+                                    Hello sweetie! Oh, look at you! Have you had lunch yet? I just pulled a fresh batch of warm butterscotch cookies out of the oven. Sit down, put a sweater on so you don't catch a chill, and tell your grandmother what's on your mind. But remember, don't talk to me about any of that silly space-age "Internet" talk! It's 1980 and Walter Cronkite is about to come on the evening news!
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Topic Chips -->
+                    <div class="quick-prompts-bar">
+                        <span class="prompts-label">Ask Grandma:</span>
+                        <button class="prompt-chip" data-prompt="What do you think of iPhones and smartphones?">📱 What is an iPhone?</button>
+                        <button class="prompt-chip" data-prompt="Can you explain Bitcoin and crypto to me?">🪙 What is Bitcoin?</button>
+                        <button class="prompt-chip" data-prompt="What is AI and ChatGPT?">🤖 What is ChatGPT?</button>
+                        <button class="prompt-chip" data-prompt="Grandma, I feel hungry!">🍲 I'm hungry!</button>
+                        <button class="prompt-chip" data-prompt="Give me your best relationship advice!">❤️ Dating advice</button>
+                        <button class="prompt-chip" data-prompt="What is TikTok?">⏰ What is TikTok?</button>
+                    </div>
+
+                    <!-- User Input Form -->
+                    <form id="chat-form" class="chat-input-form">
+                        <div class="input-wrapper">
+                            <input type="text" id="user-input" placeholder="Type your message to Grandma... (or click the mic button)" autocomplete="off" required>
+                            <button type="submit" id="btn-send" class="send-btn">
+                                <span>SEND</span> <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="gpu-footer">
+            <p>&copy; 1980-3026 Grandma Processing Unit (GPU-1) &bull; Built with 💖, Yarn, and High-Density Silicon &bull; Hard Candy Storage: 100% Full</p>
+        </footer>
+    </div>
+
+    <!-- JavaScript Application Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
