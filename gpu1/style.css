@@ -567,6 +567,15 @@ body {
     justify-content: center;
     border: 2px solid var(--accent-color);
     box-shadow: 0 0 10px var(--crt-glow);
+    overflow: hidden;
+}
+
+.avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 50%;
 }
 
 .status-subtitle {
@@ -696,6 +705,7 @@ body {
     justify-content: center;
     font-size: 1.5rem;
     flex-shrink: 0;
+    overflow: hidden;
 }
 
 .user-msg .msg-avatar {

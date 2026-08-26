@@ -32,6 +32,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const grandmaStatusText = document.getElementById('grandma-status-text');
     const chatHistory = document.getElementById('chat-history');
     const chatForm = document.getElementById('chat-form');
+
+    // Grandma's illustrated look is her true self (1980 core); the other eras
+    // are personality reskins without matching art, so they keep the emoji gag.
+    function avatarMarkup(era) {
+        if (era === '1980') return '<img src="assets/grandma-avatar.png" alt="Grandma" class="avatar-img">';
+        if (era === '3026') return '🤖👵';
+        return '🦴👵';
+    }
     const userInput = document.getElementById('user-input');
     const btnToggleTts = document.getElementById('btn-toggle-tts');
     const btnToggleMic = document.getElementById('btn-toggle-mic');
@@ -302,21 +310,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 body.classList.add('theme-1980');
                 eraIndicator.textContent = '1980 VINTAGE EDITION (KNOWLEDGE CUTOFF: 1980)';
                 grandmaName.textContent = 'Grandma GPU-1980';
-                grandmaAvatar.textContent = '👵';
+                grandmaAvatar.innerHTML = avatarMarkup('1980');
                 grandmaStatusText.textContent = 'Status: Knitting a warm scarf & refusing modern tech';
                 playCRTHum();
             } else if (selectedEra === '3026') {
                 body.classList.add('theme-3026');
                 eraIndicator.textContent = '3026 CYBER EDITION (FUTURE QUANTUM CORE)';
                 grandmaName.textContent = 'Grandma GPU-3026 (Cyber-Maternal Matrix)';
-                grandmaAvatar.textContent = '🤖👵';
+                grandmaAvatar.innerHTML = avatarMarkup('3026');
                 grandmaStatusText.textContent = 'Status: Baking antimatter cookies in Dyson Sphere';
                 playLaserZap();
             } else if (selectedEra === 'cave') {
                 body.classList.add('theme-cave');
                 eraIndicator.textContent = '20,000 BC PREHISTORIC EDITION (STONE AGE CORE)';
                 grandmaName.textContent = 'Grandma GPU-20000BC (Cave Matriarch)';
-                grandmaAvatar.textContent = '🦴👵';
+                grandmaAvatar.innerHTML = avatarMarkup('cave');
                 grandmaStatusText.textContent = 'Status: Tending campfire & scraping mammoth hide';
                 playCaveDrum();
             }
@@ -432,7 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function addGrandmaMessage(text) {
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const eraLabel = state.currentEra === '1980' ? 'GPU-1980 Grandma Core' : (state.currentEra === '3026' ? 'GPU-3026 Cyber Core' : 'GPU-20000BC Cave Core');
-        const avatarStr = state.currentEra === '1980' ? '👵' : (state.currentEra === '3026' ? '🤖👵' : '🦴👵');
+        const avatarStr = avatarMarkup(state.currentEra);
 
         const msgDiv = document.createElement('div');
         msgDiv.className = 'chat-message grandma-msg';
