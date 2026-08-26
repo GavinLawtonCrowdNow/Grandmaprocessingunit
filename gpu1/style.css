@@ -855,3 +855,66 @@ body {
     50% { transform: scale(1.4) rotate(180deg) translateY(-80px); opacity: 1; }
     100% { transform: scale(1) rotate(360deg) translateY(0); opacity: 0; }
 }
+
+/* ==========================================================================
+   ELEVENLABS AGENT - LIVE SESSION STATES
+   ========================================================================== */
+
+/* Connecting: same shape as .recording but amber and calmer, so a call that
+   is still dialling never looks like a call that is already live. */
+.mic-toggle-btn.connecting {
+    background: #f59e0b;
+    color: #000;
+    border-color: #fff;
+    animation: pulse 1.4s infinite;
+}
+
+/* Grandma's console avatar reacts while the agent is actually speaking. */
+.grandma-avatar.agent-speaking {
+    animation: agentSpeakingPulse 0.9s ease-in-out infinite;
+    box-shadow: 0 0 18px var(--accent-color), 0 0 34px var(--crt-glow);
+}
+
+@keyframes agentSpeakingPulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.08); }
+}
+
+/* While a call is live the bars are driven by real frequency data from
+   app.js, so the decorative keyframe animation has to get out of the way. */
+.voice-spectrum.live .bar {
+    animation: none !important;
+    transition: height 0.06s linear;
+}
+
+/* Connection / fallback notices in the chat stream. Deliberately quieter
+   than Grandma's own messages - this is the hardware talking, not her. */
+.system-msg {
+    align-self: center;
+    max-width: 92%;
+    opacity: 0.85;
+}
+
+.system-msg .msg-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+    background: transparent;
+    border-style: dashed;
+    color: var(--text-muted);
+}
+
+.system-msg .msg-content {
+    background: rgba(0, 0, 0, 0.45);
+    border-style: dashed;
+    border-radius: 10px;
+    padding: 0.55rem 0.9rem;
+    box-shadow: none;
+}
+
+.system-msg .msg-text {
+    font-family: var(--font-crt);
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+}

@@ -224,7 +224,7 @@
                     <!-- User Input Form -->
                     <form id="chat-form" class="chat-input-form">
                         <div class="input-wrapper">
-                            <input type="text" id="user-input" placeholder="Type your message to Grandma... (or click the mic button)" autocomplete="off" required>
+                            <input type="text" id="user-input" placeholder="Type to Grandma, or press &quot;Speak to Grandma&quot; to call her" autocomplete="off" required>
                             <button type="submit" id="btn-send" class="send-btn">
                                 <span>SEND</span> <i class="fa-solid fa-paper-plane"></i>
                             </button>
@@ -240,6 +240,9 @@
             <p>&copy; 1980-3026 Grandma Processing Unit (GPU-1) &bull; Built with 💖, Yarn, and High-Density Silicon &bull; Hard Candy Storage: 100% Full</p>
         </footer>
     </div>
+
+    <!-- Runtime configuration (ElevenLabs agent id, SDK url) -->
+    <script src="config.js"></script>
 
     <!-- JavaScript Application Logic -->
     <script src="app.js"></script>
