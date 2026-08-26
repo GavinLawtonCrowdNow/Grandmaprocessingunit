@@ -160,6 +160,14 @@ document.addEventListener('DOMContentLoaded', () => {
         playTone(110, 'sine', 0.3, 0.3);
     }
 
+    /* Warm mains-frequency hum of a CRT set warming up. This was referenced
+       by the 1980 era switch but never defined, which threw a ReferenceError
+       and aborted the rest of that handler. */
+    function playCRTHum() {
+        playTone(60, 'sine', 0.5, 0.12);
+        setTimeout(() => playTone(120, 'triangle', 0.35, 0.06), 60);
+    }
+
     // ----------------------------------------------------------------------
     // 3. Speech Recognition (Mic STT) Setup
     // ----------------------------------------------------------------------
